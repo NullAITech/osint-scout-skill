@@ -54,13 +54,75 @@ def test_api_recon_missing_domain(live_server):
     assert exc.value.code == 400
 
 
-def test_api_recon_localhost(live_server):
-    with urllib.request.urlopen(f"{live_server}/api/recon?domain=localhost", timeout=3) as resp:
+def test_api_recon_localhost_blocked(live_server):
+    with pytest.raises(urllib.error.HTTPError) as exc:
+        urllib.request.urlopen(f"{live_server}/api/recon?domain=localhost", timeout=3)
+    assert exc.value.code == 400
+    data = json.loads(exc.value.read().decode("utf-8"))
+    assert "loopback" in data["error"]
+
+
+def test_api_recon_private_ip_blocked(live_server):
+    for target in ("127.0.0.1", "10.0.0.5", "192.168.1.1", "169.254.169.254"):
+        with pytest.raises(urllib.error.HTTPError) as exc:
+            urllib.request.urlopen(f"{live_server}/api/recon?domain={target}", timeout=3)
+        assert exc.value.code == 400, target
+
+
+def test_api_recon_malformed_rejected(live_server):
+    for target in ("..", "-bad.", "bad..name", "a" * 300, "not a domain!"):
+        with pytest.raises(urllib.error.HTTPError) as exc:
+            urllib.request.urlopen(
+                f"{live_server}/api/recon?domain={urllib.parse.quote(target, safe='')}", timeout=3
+            )
+        assert exc.value.code == 400, target
+
+
+def test_api_recon_public_domain(live_server):
+    with urllib.request.urlopen(f"{live_server}/api/recon?domain=example.com", timeout=10) as resp:
         assert resp.status == 200
         data = json.loads(resp.read().decode("utf-8"))
-        assert data["target"] == "localhost"
+        assert data["target"] == "example.com"
         assert data["status"] == "success"
         assert "A" in data["records"]
+
+
+def test_recon_target_validator_units():
+    ok, _ = osint_server._is_public_recon_target("example.com")
+    assert ok is True
+    for bad in ("", "localhost", "127.0.0.1", "10.1.2.3", "192.168.0.1", "169.254.169.254",
+                "::1", "..", "-x.", "a" * 254, "has space.com", "under_score.com"):
+        ok, reason = osint_server._is_public_recon_target(bad)
+        assert ok is False, bad
+        assert reason
+
+
+def _raw(host, port, method, path, host_header):
+    import http.client as _httpc
+    conn = _httpc.HTTPConnection(host, port, timeout=10)
+    conn.request(method, path, headers={"Host": host_header, "Connection": "close"})
+    resp = conn.getresponse()
+    data = resp.read()
+    conn.close()
+    return resp.status, {k.lower(): v for k, v in resp.getheaders()}, data
+
+
+def test_evil_host_rejected(live_server):
+    port = int(live_server.rsplit(":", 1)[1])
+    status, _, _ = _raw("127.0.0.1", port, "GET", "/api/health", "evil.example.invalid")
+    assert status == 403
+
+
+def test_security_headers_and_banner(live_server):
+    with urllib.request.urlopen(f"{live_server}/health", timeout=3) as resp:
+        assert resp.status == 200
+        assert resp.headers.get("X-Content-Type-Options") == "nosniff"
+        assert "strict-origin" in (resp.headers.get("Referrer-Policy") or "")
+        csp = resp.headers.get("Content-Security-Policy") or ""
+        assert "frame-ancestors" in csp and "http://127.0.0.1:3000" in csp
+        assert "https://dns.google" in csp
+        assert resp.headers.get("Server", "").startswith("OSINT-Scout")
+        assert "Python" not in resp.headers.get("Server", "")
 
 
 def test_static_index_html_served(live_server):
