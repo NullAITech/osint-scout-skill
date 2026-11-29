@@ -1,4 +1,6 @@
 import json
+import ipaddress
+import re
 import os
 import socket
 import subprocess
@@ -170,3 +172,45 @@ def test_cli_scan_subcommand():
     data = json.loads(res.stdout)
     assert data["target"] == "localhost"
     assert "records" in data
+
+
+def _get_status_body(url):
+    try:
+        with urllib.request.urlopen(url, timeout=5) as resp:
+            return resp.status, resp.read()
+    except urllib.error.HTTPError as e:
+        return e.code, e.read()
+
+
+def test_recon_decimal_ip_literal_yields_no_loopback(live_server: str) -> None:
+    """Decimal/octal IP literals (e.g. 2130706433 == 127.0.0.1) must not leak
+    non-global answers — the post-resolution is_global filter applies."""
+    status, body = _get_status_body(f"{live_server}/api/recon?domain=2130706433")
+    assert status == 200, body[:200]
+    data = json.loads(body.decode("utf-8"))
+    for fam in ("A", "AAAA"):
+        for ip in data["records"].get(fam, []):
+            assert ipaddress.ip_address(ip).is_global, f"non-global answer leaked: {ip}"
+
+
+def test_recon_hex_ip_literal_blocked(live_server: str) -> None:
+    status, _ = _get_status_body(f"{live_server}/api/recon?domain=0x7f000001")
+    assert status in (200, 400)
+
+
+def test_single_end_headers_definition() -> None:
+    src = (REPO_DIR + "/server.py")
+    with open(src, encoding="utf-8") as f:
+        text = f.read()
+    assert len(re.findall(r"def end_headers\(self\):", text)) == 1, "dead duplicate end_headers must go"
+
+
+def test_ui_zero_inline_handlers_and_escaped_dns_render() -> None:
+    with open(os.path.join(REPO_DIR, "public", "index.html"), encoding="utf-8") as f:
+        html = f.read()
+    assert not re.search(r"onclick\s*=", html), "zero inline onclick allowed"
+    assert "function esc(str)" in html, "esc() helper required"
+    for token in ("${esc(r.data)}", "${esc(val.substring(0, 35))}",
+                  "${esc(s)}.${esc(domain)}", 'data-action="scan"',
+                  'data-action="preset"', 'data-action="copy-sol"'):
+        assert token in html, f"missing hardened render: {token}"

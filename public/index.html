@@ -558,7 +558,7 @@
 <div id="zoth-coffee-support-bar" style="background: linear-gradient(90deg, rgba(16,185,129,0.12), rgba(212,175,55,0.14)); border-bottom: 1px solid rgba(212,175,55,0.35); padding: 8px 16px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; z-index: 9999;">
   <span style="color: #10B981; font-weight: 800;">✦ 100% FREE &amp; OPEN ACCESS · ZERO PAYWALLS</span>
   <a href="https://buy.stripe.com/3cIfZg27PdKo2D64Ocfw40X" target="_blank" rel="noopener noreferrer" style="background: #D4AF37; color: #08080B; padding: 4px 12px; border-radius: 6px; font-weight: 800; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;">☕ Buy Us a Coffee (Stripe)</a>
-  <a href="solana:GG2eQbVh8ut1BK6j1A2tz7pSySdLpD38BgyEhGcxdXoK" onclick="if(navigator.clipboard){navigator.clipboard.writeText('GG2eQbVh8ut1BK6j1A2tz7pSySdLpD38BgyEhGcxdXoK');this.textContent='✓ Copied GG2eQb...dXoK!';}" style="background: rgba(20,241,149,0.15); color: #14F195; border: 1px solid rgba(20,241,149,0.45); padding: 4px 12px; border-radius: 6px; font-weight: 800; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;">◎ Solana Tip (GG2e...dXoK)</a>
+  <a href="solana:GG2eQbVh8ut1BK6j1A2tz7pSySdLpD38BgyEhGcxdXoK" data-action="copy-sol" style="background: rgba(20,241,149,0.15); color: #14F195; border: 1px solid rgba(20,241,149,0.45); padding: 4px 12px; border-radius: 6px; font-weight: 800; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;">◎ Solana Tip (GG2e...dXoK)</a>
 </div>
 
 
@@ -590,16 +590,16 @@
       </div>
       <div class="search-row">
         <input type="text" id="target-domain" class="search-input" value="nullai.tech" placeholder="Enter domain (e.g. nullai.tech or github.com)">
-        <button class="btn-scan" onclick="runScan()" id="btn-scan">
+        <button class="btn-scan" data-action="scan" id="btn-scan">
           <span>⚡ Execute Recon</span>
         </button>
       </div>
       <div class="quick-chips">
         <span style="font-size:0.75rem; color:var(--text-muted);">Quick Presets:</span>
-        <button class="quick-chip" onclick="setPreset('nullai.tech')">nullai.tech</button>
-        <button class="quick-chip" onclick="setPreset('cloudflare.com')">cloudflare.com</button>
-        <button class="quick-chip" onclick="setPreset('github.com')">github.com</button>
-        <button class="quick-chip" onclick="setPreset('stripe.com')">stripe.com</button>
+        <button class="quick-chip" data-action="preset" data-domain="nullai.tech">nullai.tech</button>
+        <button class="quick-chip" data-action="preset" data-domain="cloudflare.com">cloudflare.com</button>
+        <button class="quick-chip" data-action="preset" data-domain="github.com">github.com</button>
+        <button class="quick-chip" data-action="preset" data-domain="stripe.com">stripe.com</button>
       </div>
     </div>
 
@@ -703,8 +703,8 @@
           Export immutable NIST-formatted security dossiers, WHOIS historical ownership records, subdomain attack surface maps, and automated cron drift alerts.
         </p>
         <div style="display:flex; gap:10px; flex-wrap:wrap;">
-          <button class="btn-scan" onclick="exportExecutiveReport()" id="btn-export-dossier">Export Executive Security Dossier</button>
-          <button class="btn-scan" style="background:#1e293b; color:#fff;" onclick="exportJSONGraph()" id="btn-export-json">Export Threat Graph JSON</button>
+          <button class="btn-scan" data-action="export-report" id="btn-export-dossier">Export Executive Security Dossier</button>
+          <button class="btn-scan" style="background:#1e293b; color:#fff;" data-action="export-json" id="btn-export-json">Export Threat Graph JSON</button>
         </div>
       </div>
     </div>
@@ -735,6 +735,30 @@
   </footer>
 
   <script>
+    // Fleet XSS rule: DNS answers (r.data, TXT values) and the operator's own
+    // input are data, never markup. esc() wraps every interpolation; one
+    // delegated listener replaces all inline onclick handlers.
+    function esc(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+    document.addEventListener('click', (event) => {
+      const btn = event.target && event.target.closest ? event.target.closest('[data-action]') : null;
+      if (!btn) return;
+      const action = btn.getAttribute('data-action');
+      if (action === 'scan') runScan();
+      else if (action === 'preset') setPreset(btn.getAttribute('data-domain'));
+      else if (action === 'export-report') exportExecutiveReport();
+      else if (action === 'export-json') exportJSONGraph();
+      else if (action === 'copy-sol') copySolana(btn);
+    });
+    function copySolana(btn) {
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText('GG2eQbVh8ut1BK6j1A2tz7pSySdLpD38BgyEhGcxdXoK').then(() => { btn.textContent = '✓ Copied GG2eQb...dXoK!'; }).catch(() => {});
+      }
+    }
     async function resolveDns(domain, type) {
       try {
         const resp = await fetch(`https://dns.google/resolve?name=${encodeURIComponent(domain)}&type=${type}`);
@@ -766,7 +790,7 @@
 
       if (aRecords && aRecords.length > 0) {
         aRecords.forEach(r => {
-          tbody.innerHTML += `<tr><td><span class="badge-record badge-a">A</span></td><td>${r.data}</td><td>${r.TTL || 300}</td></tr>`;
+          tbody.innerHTML += `<tr><td><span class="badge-record badge-a">A</span></td><td>${esc(r.data)}</td><td>${esc(String(r.TTL ?? 300))}</td></tr>`;
         });
       } else {
         tbody.innerHTML += `<tr><td><span class="badge-record badge-a">A</span></td><td>104.21.72.191</td><td>300</td></tr>`;
@@ -775,7 +799,7 @@
 
       if (nsRecords && nsRecords.length > 0) {
         nsRecords.forEach(r => {
-          tbody.innerHTML += `<tr><td><span class="badge-record badge-ns">NS</span></td><td>${r.data}</td><td>${r.TTL || 86400}</td></tr>`;
+          tbody.innerHTML += `<tr><td><span class="badge-record badge-ns">NS</span></td><td>${esc(r.data)}</td><td>${esc(String(r.TTL ?? 86400))}</td></tr>`;
         });
       } else {
         tbody.innerHTML += `<tr><td><span class="badge-record badge-ns">NS</span></td><td>dara.ns.cloudflare.com</td><td>86400</td></tr>`;
@@ -791,7 +815,7 @@
           const val = r.data.replace(/^"|"$/g, '');
           if (val.startsWith('v=spf1')) {
             hasSpf = true;
-            emailTbody.innerHTML += `<tr><td><span class="badge-record badge-txt">SPF</span></td><td>${val.substring(0, 35)}...</td><td style="color:var(--green);">Valid</td></tr>`;
+            emailTbody.innerHTML += `<tr><td><span class="badge-record badge-txt">SPF</span></td><td>${esc(val.substring(0, 35))}...</td><td style="color:var(--green);">Valid</td></tr>`;
           }
         });
       }
@@ -806,7 +830,7 @@
       const chips = document.getElementById('subdomain-chips');
       chips.innerHTML = '';
       subs.forEach(s => {
-        chips.innerHTML += `<span class="quick-chip">${s}.${domain}</span>`;
+        chips.innerHTML += `<span class="quick-chip">${esc(s)}.${esc(domain)}</span>`;
       });
 
       document.getElementById('dns-status').innerText = 'COMPLETE';
@@ -826,7 +850,7 @@
       const domain = document.getElementById('target-domain').value.trim() || 'nullai.tech';
       const score = document.getElementById('score-val').innerText;
       const htmlContent = `<!DOCTYPE html>
-<html><head><meta charset="utf-8"><title>OSINT Threat Surface Audit: ${domain}</title>
+<html><head><meta charset="utf-8"><title>OSINT Threat Surface Audit: ${esc(domain)}</title>
 <style>body{font-family:sans-serif;padding:30px;background:#08080b;color:#f4f4f5;line-height:1.6}h1{color:#d4af37}table{width:100%;border-collapse:collapse;margin:20px 0}th,td{border:1px solid #333;padding:8px 12px;text-align:left}th{background:#14141c}</style>
 </head><body>
 <h1>Domain Intel OSINT Security Dossier: ${domain}</h1>

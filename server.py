@@ -11,6 +11,7 @@ import json
 import time
 import socket
 import argparse
+import ipaddress as _ipaddress
 from http.server import HTTPServer, SimpleHTTPRequestHandler
 import urllib.parse
 import urllib.request
@@ -96,10 +97,6 @@ class OSINTScoutHandler(SimpleHTTPRequestHandler):
             "object-src 'none'",
         )
 
-    def end_headers(self):
-        self._send_security_headers()
-        super().end_headers()
-
     def _send_json(self, payload, status=200):
         body = json.dumps(payload, indent=2).encode("utf-8")
         self.send_response(status)
@@ -147,19 +144,32 @@ class OSINTScoutHandler(SimpleHTTPRequestHandler):
                 "status": "success"
             }
 
+            def _public_only(addresses):
+                # Names can be decimal/octal/hex IP literals (e.g. 2130706433
+                # == 127.0.0.1): only ever disclose globally-routable answers,
+                # never loopback/private/link-local/reserved hits.
+                out = []
+                for ip in addresses:
+                    try:
+                        if _ipaddress.ip_address(ip).is_global:
+                            out.append(ip)
+                    except ValueError:
+                        continue
+                return sorted(set(out))
+
             try:
                 # Resolve IPv4
                 addr_info = socket.getaddrinfo(domain, 80, socket.AF_INET, socket.SOCK_STREAM)
-                ips = sorted(list(set(item[4][0] for item in addr_info)))
-                results["records"]["A"] = ips
-            except Exception as e:
+                ips = [item[4][0] for item in addr_info]
+                results["records"]["A"] = _public_only(ips)
+            except Exception:
                 results["records"]["A"] = []
 
             try:
                 # Resolve IPv6
                 addr_info6 = socket.getaddrinfo(domain, 80, socket.AF_INET6, socket.SOCK_STREAM)
-                ips6 = sorted(list(set(item[4][0] for item in addr_info6)))
-                results["records"]["AAAA"] = ips6
+                ips6 = [item[4][0] for item in addr_info6]
+                results["records"]["AAAA"] = _public_only(ips6)
             except Exception:
                 results["records"]["AAAA"] = []
 
