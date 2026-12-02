@@ -705,6 +705,7 @@
         <div style="display:flex; gap:10px; flex-wrap:wrap;">
           <button class="btn-scan" data-action="export-report" id="btn-export-dossier">Export Executive Security Dossier</button>
           <button class="btn-scan" style="background:#1e293b; color:#fff;" data-action="export-json" id="btn-export-json">Export Threat Graph JSON</button>
+          <button class="btn-scan" style="background:#0e2a1d; color:#6efcd0;" data-action="copy-link" id="btn-copy-link">Copy Scan Deep Link</button>
         </div>
       </div>
     </div>
@@ -753,10 +754,34 @@
       else if (action === 'export-report') exportExecutiveReport();
       else if (action === 'export-json') exportJSONGraph();
       else if (action === 'copy-sol') copySolana(btn);
+      else if (action === 'copy-link') copyDeepLink(btn);
     });
     function copySolana(btn) {
       if (navigator.clipboard) {
         navigator.clipboard.writeText('GG2eQbVh8ut1BK6j1A2tz7pSySdLpD38BgyEhGcxdXoK').then(() => { btn.textContent = '✓ Copied GG2eQb...dXoK!'; }).catch(() => {});
+      }
+    }
+    // Shareable scan deep link (?domain=): copies a link that re-opens the
+    // page with the current target pre-loaded. Pure link logic lives in
+    // /osint_deeplink.js (window.OsintDeepLink) so it stays unit-testable.
+    function copyDeepLink(btn) {
+      const input = document.getElementById('target-domain');
+      const domain = input ? input.value.trim() : '';
+      const helper = window.OsintDeepLink;
+      const link = helper ? helper.buildDeepLink(window.location.origin + window.location.pathname, domain) : '';
+      if (!link) {
+        showToast('Enter a valid domain first');
+        return;
+      }
+      const done = () => {
+        btn.textContent = '✓ Deep Link Copied!';
+        showToast('Scan deep link copied — opening it re-runs this target');
+        setTimeout(() => { btn.textContent = 'Copy Scan Deep Link'; }, 2500);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(link).then(done).catch(() => showToast('Copy failed — link: ' + link));
+      } else {
+        showToast('Copy unavailable — link: ' + link);
       }
     }
     async function resolveDns(domain, type) {
@@ -906,9 +931,21 @@
   </script>
 
 
+  <script src="/osint_deeplink.js"></script>
   <script src="/sovereign_tutorial.js"></script>
   <script>
     window.addEventListener("DOMContentLoaded", function() {
+      // Apply a shared ?domain= deep link: pre-load the target and run the
+      // same scan the presets trigger. Invalid values are ignored silently.
+      try {
+        if (window.OsintDeepLink) {
+          const linked = window.OsintDeepLink.parseDomainFromQuery(window.location.search);
+          if (linked) {
+            document.getElementById('target-domain').value = linked;
+            runScan();
+          }
+        }
+      } catch (e) { /* deep link is best-effort */ }
       if (window.createSovereignTutorial) {
         window.createSovereignTutorial({
           toolId: "osint-scout-skill",
