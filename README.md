@@ -4,7 +4,7 @@
 
 # Domain Intel OSINT Scout
 
-[![Zoth Studio v2 Dossier](https://img.shields.io/badge/Zoth_Studio_v2-Dossier-D4AF37?style=flat-square)](https://zoth.nullai.tech/tools/osint-scout-skill)
+[![Zoth Studio v2 Dossier](https://img.shields.io/badge/Zoth_Studio_v2-Dossier-D4AF37?style=flat-square)](https://zoth.tech/tools/osint-scout-skill)
 [![Loopback Daemon](https://img.shields.io/badge/Daemon-127.0.0.1%3A8085-38BDF8?style=flat-square)](http://127.0.0.1:8085)
 [![Agent Skill](https://img.shields.io/badge/Agent_Skill-Hermes_%2F_Codex-00E5FF?style=flat-square)](SKILL.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-10B981?style=flat-square)](LICENSE)
@@ -13,7 +13,7 @@ Passive domain intelligence workstation, local loopback REST daemon, and autonom
 
 ## Overview
 
-**Domain Intel OSINT Scout** (`osint-scout-skill`) ships as both a structured agent skill module (compatible with Nous Research Hermes Agent and Codex-style skill runners) and an interactive browser/loopback workstation integrated into **Zoth Studio v2** (`https://zoth.nullai.tech/tools/osint-scout-skill`) and **ZothOS v3.4.0**.
+**Domain Intel OSINT Scout** (`osint-scout-skill`) ships as both a structured agent skill module (compatible with Nous Research Hermes Agent and Codex-style skill runners) and an interactive browser/loopback workstation integrated into **Zoth Studio v2** (`https://zoth.tech/tools/osint-scout-skill`) and **ZothOS v3.4.0**.
 
 | Property | Value |
 | :--- | :--- |
@@ -21,7 +21,7 @@ Passive domain intelligence workstation, local loopback REST daemon, and autonom
 | **Skill Identifier** | `domain-intel-scout` (`SKILL.md`) |
 | **Category** | `Security & Recon` |
 | **Loopback Bind** | `127.0.0.1:8085` |
-| **Zoth Studio v2 Dossier** | `https://zoth.nullai.tech/tools/osint-scout-skill` |
+| **Zoth Studio v2 Dossier** | `https://zoth.tech/tools/osint-scout-skill` |
 | **Local Studio Route** | `http://127.0.0.1:3000/tools/osint-scout-skill` |
 | **Runtime Dependencies** | Python 3.10+ stdlib (`server.py`); `whois`, `dnsutils` (`dig`), `curl`, `jq` for `SKILL.md` shell procedures |
 | **License** | MIT (100% free and open-source) |
